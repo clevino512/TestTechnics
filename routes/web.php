@@ -41,6 +41,7 @@ Route::middleware(['auth', 'verified', 'password.changed'])->group(function () {
         Route::resource('clients', ClientController::class);
         Route::get('evaluations', [AssessmentManagementController::class, 'index'])->name('evaluations.index');
         Route::post('evaluations', [AssessmentManagementController::class, 'store'])->name('evaluations.store');
+        Route::patch('evaluations/{assessment}', [AssessmentManagementController::class, 'update'])->name('evaluations.update');
         Route::patch('evaluations/{assessment}/publication', [AssessmentManagementController::class, 'updatePublication'])->name('evaluations.publication');
         Route::patch('evaluations/{assessment}/submissions/{submission}/grade', [AssessmentManagementController::class, 'grade'])->name('evaluations.grade');
         Route::get('evaluations/{assessment}/submissions/{submission}/download', [AssessmentManagementController::class, 'download'])->name('evaluations.download');
@@ -76,6 +77,7 @@ Route::middleware(['auth', 'verified', 'password.changed'])->group(function () {
             ->name('courses.modules.lessons.destroy');
         Route::get('evaluations', [AssessmentManagementController::class, 'index'])->name('evaluations.index');
         Route::post('evaluations', [AssessmentManagementController::class, 'store'])->name('evaluations.store');
+        Route::patch('evaluations/{assessment}', [AssessmentManagementController::class, 'update'])->name('evaluations.update');
         Route::patch('evaluations/{assessment}/publication', [AssessmentManagementController::class, 'updatePublication'])->name('evaluations.publication');
         Route::patch('evaluations/{assessment}/submissions/{submission}/grade', [AssessmentManagementController::class, 'grade'])->name('evaluations.grade');
         Route::get('evaluations/{assessment}/submissions/{submission}/download', [AssessmentManagementController::class, 'download'])->name('evaluations.download');

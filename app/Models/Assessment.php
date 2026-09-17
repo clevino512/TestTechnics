@@ -12,9 +12,28 @@ class Assessment extends Model
 
     protected $casts = ['due_at' => 'datetime', 'random_question_count' => 'integer', 'is_published' => 'boolean'];
 
-    public function course(): BelongsTo { return $this->belongsTo(Course::class); }
-    public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }
-    public function questions(): HasMany { return $this->hasMany(AssessmentQuestion::class)->orderBy('position'); }
-    public function attempts(): HasMany { return $this->hasMany(QuizAttempt::class); }
-    public function submissions(): HasMany { return $this->hasMany(AssignmentSubmission::class); }
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function questions(): HasMany
+    {
+        return $this->hasMany(AssessmentQuestion::class)->where('is_active', true)->orderBy('position');
+    }
+
+    public function attempts(): HasMany
+    {
+        return $this->hasMany(QuizAttempt::class);
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(AssignmentSubmission::class);
+    }
 }

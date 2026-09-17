@@ -8,7 +8,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AssessmentQuestion extends Model
 {
-    protected $fillable = ['assessment_id', 'type', 'prompt', 'position'];
-    public function assessment(): BelongsTo { return $this->belongsTo(Assessment::class); }
-    public function options(): HasMany { return $this->hasMany(AssessmentOption::class, 'question_id')->orderBy('position'); }
+    protected $fillable = ['assessment_id', 'type', 'prompt', 'position', 'is_active'];
+
+    protected $casts = ['is_active' => 'boolean'];
+
+    public function assessment(): BelongsTo
+    {
+        return $this->belongsTo(Assessment::class);
+    }
+
+    public function options(): HasMany
+    {
+        return $this->hasMany(AssessmentOption::class, 'question_id')->orderBy('position');
+    }
 }
