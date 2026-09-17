@@ -46,6 +46,8 @@ const emptyLessonForm = {
     duration: '',
     position: '',
     is_published: false,
+    available_from: '',
+    due_at: '',
     lesson_type_id: '',
 };
 
@@ -582,6 +584,8 @@ export default function Index({ courses, lessonTypes }) {
             duration: lesson.duration ?? '',
             position: String(lesson.position ?? ''),
             is_published: Boolean(lesson.is_published),
+            available_from: lesson.available_from ?? '',
+            due_at: lesson.due_at ?? '',
             lesson_type_id: lesson.lesson_type_id ? String(lesson.lesson_type_id) : '',
         });
         setLessonErrors({});
@@ -703,6 +707,8 @@ export default function Index({ courses, lessonTypes }) {
             payload.append('position', String(Number(lessonForm.position)));
             payload.append('lesson_type_id', String(Number(lessonForm.lesson_type_id)));
             payload.append('is_published', lessonForm.is_published ? '1' : '0');
+            payload.append('available_from', lessonForm.available_from);
+            payload.append('due_at', lessonForm.due_at);
             lessonForm.lesson_files.forEach((file) => payload.append('lesson_files[]', file));
             lessonForm.deleted_file_ids.forEach((fileId) => payload.append('deleted_file_ids[]', String(fileId)));
 
@@ -1030,6 +1036,10 @@ export default function Index({ courses, lessonTypes }) {
                                 onChange={(event) => setLessonForm((current) => ({ ...current, duration: event.target.value }))}
                                 error={lessonErrors.duration}
                             />
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <FormInput label="Disponible à partir du" name="available_from" type="datetime-local" value={lessonForm.available_from} onChange={(event) => setLessonForm((current) => ({ ...current, available_from: event.target.value }))} error={lessonErrors.available_from} />
+                                <FormInput label="Date limite" name="due_at" type="datetime-local" value={lessonForm.due_at} onChange={(event) => setLessonForm((current) => ({ ...current, due_at: event.target.value }))} error={lessonErrors.due_at} />
+                            </div>
                             <FormTextarea
                                 label="Description"
                                 name="description"

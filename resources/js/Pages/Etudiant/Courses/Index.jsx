@@ -66,6 +66,10 @@ function formatMediaTime(value) {
     return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
+const formatScheduleDate = (value) => value
+    ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+    : null;
+
 function MediaPlayer({ url, kind, frameClass }) {
     const mediaRef = useRef(null);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -271,7 +275,7 @@ function LessonFiles({ files }) {
     );
 }
 
-export default function Index({ courses, initialCourseId }) {
+export default function Index({ courses, initialCourseId, schedule = [] }) {
     const initialCourse = courses.find((course) => course.id === initialCourseId) ?? courses[0];
     const [selectedCourseId, setSelectedCourseId] = useState(initialCourse?.id ?? null);
     const [selectedModuleId, setSelectedModuleId] = useState(initialCourse?.current_module_id ?? initialCourse?.modules?.[0]?.id ?? null);
@@ -324,7 +328,7 @@ export default function Index({ courses, initialCourseId }) {
     }, [selectedModule]);
 
     const completeLesson = async (lesson) => {
-        if (!selectedCourse || !selectedModule || lesson.is_completed) return;
+        if (!selectedCourse || !selectedModule || lesson.is_completed || !lesson.is_available) return;
 
         setMarkingLessonId(lesson.id);
 
@@ -348,6 +352,14 @@ export default function Index({ courses, initialCourseId }) {
             <Head title="Cours" />
 
             <div className="space-y-6">
+                {schedule.length > 0 && (
+                    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <div className="flex items-center gap-3"><ClockIcon className="h-6 w-6 text-emerald-600" /><div><h2 className="text-xl font-bold text-slate-900">Mon emploi du temps</h2><p className="text-sm text-slate-500">Disponibilités et échéances de vos prochaines leçons.</p></div></div>
+                        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                            {schedule.map((item) => <div key={item.id} className={`rounded-2xl border p-4 ${item.is_completed ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{item.course} • {item.module}</p><p className="mt-2 font-bold text-slate-900">{item.lesson}</p>{item.available_from && <p className="mt-2 text-xs text-slate-600">Ouverture : {formatScheduleDate(item.available_from)}</p>}{item.due_at && <p className="mt-1 text-xs font-semibold text-amber-800">Échéance : {formatScheduleDate(item.due_at)}</p>}</div>)}
+                        </div>
+                    </section>
+                )}
                 <section>
                     <div className="space-y-6">
                         {selectedCourse ? (
@@ -448,6 +460,7 @@ export default function Index({ courses, initialCourseId }) {
                                                                     <span className="min-w-0">
                                                                         <span className="block truncate font-semibold text-slate-900">{lesson.title}</span>
                                                                         <span className="mt-1 block text-xs text-slate-500">{lesson.lesson_type?.name || 'Leçon'}{lesson.duration ? ` • ${lesson.duration} min` : ''}</span>
+                                                                        {(lesson.available_from || lesson.due_at) && <span className="mt-1 block text-xs font-medium text-amber-700">{lesson.available_from ? `Disponible : ${formatScheduleDate(lesson.available_from)}` : ''}{lesson.available_from && lesson.due_at ? ' • ' : ''}{lesson.due_at ? `Échéance : ${formatScheduleDate(lesson.due_at)}` : ''}</span>}
                                                                     </span>
                                                                     <span className={`col-start-3 row-start-2 w-fit rounded-full px-3 py-1 text-xs font-semibold sm:col-start-auto sm:row-start-auto ${lesson.is_completed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{lesson.is_completed ? 'Terminée' : 'À faire'}</span>
                                                                     <span className="col-start-3 row-start-3 mt-1 inline-flex w-fit items-center rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 sm:col-start-auto sm:row-start-auto sm:mt-0"><PlayIcon className="mr-2 h-4 w-4" />{actionLabel}</span>
@@ -462,13 +475,14 @@ export default function Index({ courses, initialCourseId }) {
                                                                                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-600">Leçon {lesson.position}</p>
                                                                                     <h3 className="mt-2 text-xl font-bold text-slate-900">{lesson.title}</h3>
                                                                                     <p className="mt-2 text-sm leading-6 text-slate-500">{lesson.description || 'Aucune description'}</p>
+                                                                                    {(lesson.available_from || lesson.due_at) && <div className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800"><p>{lesson.available_from ? `Ouverture : ${formatScheduleDate(lesson.available_from)}` : 'Disponible immédiatement'}</p>{lesson.due_at && <p className="mt-1">Date limite : {formatScheduleDate(lesson.due_at)}</p>}</div>}
                                                                                 </div>
-                                                                                <button type="button" onClick={() => completeLesson(lesson)} disabled={lesson.is_completed || markingLessonId === lesson.id} className={`inline-flex shrink-0 items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition ${lesson.is_completed ? 'cursor-default border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60'}`}>
+                                                                                <button type="button" onClick={() => completeLesson(lesson)} disabled={lesson.is_completed || !lesson.is_available || markingLessonId === lesson.id} className={`inline-flex shrink-0 items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition ${lesson.is_completed ? 'cursor-default border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60'}`}>
                                                                                     <CheckCircleIcon className="mr-2 h-5 w-5" />
-                                                                                    {lesson.is_completed ? 'Leçon validée' : markingLessonId === lesson.id ? 'Enregistrement...' : 'Marquer comme terminée'}
+                                                                                    {lesson.is_completed ? 'Leçon validée' : !lesson.is_available ? 'Hors période' : markingLessonId === lesson.id ? 'Enregistrement...' : 'Marquer comme terminée'}
                                                                                 </button>
                                                                             </div>
-                                                                            <div className="mt-5"><LessonFiles files={lesson.files ?? []} /></div>
+                                                                            <div className="mt-5">{lesson.is_available || lesson.is_completed ? <LessonFiles files={lesson.files ?? []} /> : <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50 px-5 py-10 text-center text-sm font-medium text-amber-800">Le contenu sera accessible pendant la période prévue.</div>}</div>
                                                                         </div>
                                                                     </div>
                                                                 )}

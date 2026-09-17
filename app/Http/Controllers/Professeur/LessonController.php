@@ -7,9 +7,11 @@ use App\Models\Course;
 use App\Models\CourseModule;
 use App\Models\Lesson;
 use App\Models\LessonFile;
+use App\Notifications\NewLessonPublished;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -33,6 +35,8 @@ class LessonController extends Controller
                 Rule::unique('lessons', 'position')->where(fn ($query) => $query->where('module_id', $module->id)),
             ],
             'is_published' => ['nullable', 'boolean'],
+            'available_from' => ['nullable', 'date'],
+            'due_at' => ['nullable', 'date', 'after:available_from'],
             'lesson_type_id' => ['required', 'exists:lesson_types,id'],
         ]);
 
@@ -43,11 +47,17 @@ class LessonController extends Controller
             'duration' => $validated['duration'] ?? null,
             'position' => $validated['position'] ?? ($this->nextPosition($module) + 1),
             'is_published' => $validated['is_published'] ?? false,
+            'available_from' => $validated['available_from'] ?? null,
+            'due_at' => $validated['due_at'] ?? null,
             'lesson_type_id' => $validated['lesson_type_id'],
             'module_id' => $module->id,
         ]);
 
         $this->storeLessonFiles($lesson, $request);
+
+        if ($lesson->is_published) {
+            $this->notifyStudents($lesson);
+        }
 
         return response()->json([
             'message' => 'La leçon a été créée avec succès.',
@@ -59,6 +69,7 @@ class LessonController extends Controller
     {
         $this->ensureProfessorAssignedToCourse($request, $course, $module, $lesson);
 
+        $wasPublished = $lesson->is_published;
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:250'],
             'description' => ['nullable', 'string'],
@@ -77,6 +88,8 @@ class LessonController extends Controller
                 Rule::unique('lessons', 'position')->ignore($lesson->id)->where(fn ($query) => $query->where('module_id', $module->id)),
             ],
             'is_published' => ['required', 'boolean'],
+            'available_from' => ['nullable', 'date'],
+            'due_at' => ['nullable', 'date', 'after:available_from'],
             'lesson_type_id' => ['required', 'exists:lesson_types,id'],
         ]);
 
@@ -86,6 +99,8 @@ class LessonController extends Controller
             'duration' => $validated['duration'] ?? null,
             'position' => $validated['position'],
             'is_published' => $validated['is_published'],
+            'available_from' => $validated['available_from'] ?? null,
+            'due_at' => $validated['due_at'] ?? null,
             'lesson_type_id' => $validated['lesson_type_id'],
         ]);
 
@@ -101,6 +116,10 @@ class LessonController extends Controller
         $this->storeLessonFiles($lesson, $request);
         $this->syncPrimaryLessonFilePath($lesson);
 
+        if (! $wasPublished && $lesson->is_published) {
+            $this->notifyStudents($lesson);
+        }
+
         return response()->json([
             'message' => 'La leçon a été mise à jour avec succès.',
             'data' => $lesson->fresh()->load(['lessonType', 'module', 'files']),
@@ -115,7 +134,12 @@ class LessonController extends Controller
             'is_published' => ['required', 'boolean'],
         ]);
 
+        $wasPublished = $lesson->is_published;
         $lesson->update(['is_published' => $validated['is_published']]);
+
+        if (! $wasPublished && $lesson->is_published) {
+            $this->notifyStudents($lesson);
+        }
 
         return response()->json([
             'message' => $lesson->is_published ? 'La leçon est maintenant publiée.' : 'La leçon est maintenant en brouillon.',
@@ -148,6 +172,15 @@ class LessonController extends Controller
     private function nextPosition(CourseModule $module): int
     {
         return (int) Lesson::query()->where('module_id', $module->id)->max('position');
+    }
+
+    private function notifyStudents(Lesson $lesson): void
+    {
+        $students = $lesson->module->course->users()
+            ->whereHas('userType', fn ($query) => $query->whereIn('name', ['étudiant', 'etudiant', 'student']))
+            ->get();
+
+        Notification::send($students, new NewLessonPublished($lesson));
     }
 
     private function storeLessonFiles(Lesson $lesson, Request $request): void
@@ -191,7 +224,7 @@ class LessonController extends Controller
         $candidate = $safeExtension !== '' ? "{$safeBaseName}.{$safeExtension}" : $safeBaseName;
         $counter = 1;
 
-        while (Storage::disk('public')->exists($targetDirectory . '/' . $candidate)) {
+        while (Storage::disk('public')->exists($targetDirectory.'/'.$candidate)) {
             $counter++;
             $candidate = $safeExtension !== '' ? "{$safeBaseName}-{$counter}.{$safeExtension}" : "{$safeBaseName}-{$counter}";
         }
@@ -217,11 +250,13 @@ class LessonController extends Controller
 
         if (str_starts_with($storedPath, '/lessons/data/')) {
             File::delete(public_path(ltrim($storedPath, '/')));
+
             return;
         }
 
         if (str_starts_with($storedPath, '/storage/')) {
             Storage::disk('public')->delete(str_replace('/storage/', '', $storedPath));
+
             return;
         }
 

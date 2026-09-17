@@ -11,10 +11,12 @@ use App\Models\LessonProgress;
 use App\Models\ModuleProgress;
 use App\Models\ProgressStatus;
 use App\Models\User;
+use App\Notifications\StudentProgressCompleted;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,6 +35,22 @@ class CourseController extends Controller
 
         return Inertia::render('Etudiant/Courses/Index', [
             'courses' => $courses,
+            'schedule' => $courses
+                ->flatMap(fn (array $course) => collect($course['modules'])->flatMap(
+                    fn (array $module) => collect($module['lessons'])
+                        ->filter(fn (array $lesson) => $lesson['available_from'] || $lesson['due_at'])
+                        ->map(fn (array $lesson) => [
+                            'id' => $lesson['id'],
+                            'course' => $course['name'],
+                            'module' => $module['title'],
+                            'lesson' => $lesson['title'],
+                            'available_from' => $lesson['available_from'],
+                            'due_at' => $lesson['due_at'],
+                            'is_completed' => $lesson['is_completed'],
+                        ])
+                ))
+                ->sortBy(fn (array $item) => $item['due_at'] ?? $item['available_from'])
+                ->values(),
             'initialCourseId' => $courses->contains('id', $request->integer('course'))
                 ? $request->integer('course')
                 : $courses->first()['id'] ?? null,
@@ -53,8 +71,20 @@ class CourseController extends Controller
         abort_unless((int) $module->course_id === (int) $course->id, 404);
         abort_unless((int) $lesson->module_id === (int) $module->id, 404);
         abort_unless((bool) $lesson->is_published, 404);
+        abort_if($lesson->available_from && now()->isBefore($lesson->available_from), 422, 'Cette leçon n’est pas encore disponible.');
+        abort_if($lesson->due_at && now()->isAfter($lesson->due_at), 422, 'La date limite de cette leçon est dépassée.');
 
         $statusIds = $this->progressStatusIds();
+        $lessonWasCompleted = LessonProgress::query()
+            ->where('user_id', $user->id)
+            ->where('lesson_id', $lesson->id)
+            ->where('is_completed', true)
+            ->exists();
+        $moduleWasCompleted = ModuleProgress::query()
+            ->where('user_id', $user->id)
+            ->where('module_id', $module->id)
+            ->whereNotNull('completed_at')
+            ->exists();
 
         DB::transaction(function () use ($user, $course, $module, $lesson, $statusIds): void {
             $now = Carbon::now();
@@ -96,6 +126,23 @@ class CourseController extends Controller
             $this->synchronizeCourseProgress($course, $user, $statusIds, $now);
         });
 
+        $moduleIsCompleted = ModuleProgress::query()
+            ->where('user_id', $user->id)
+            ->where('module_id', $module->id)
+            ->whereNotNull('completed_at')
+            ->exists();
+        $professors = $course->users()
+            ->whereHas('userType', fn ($query) => $query->whereIn('name', ['professeur', 'teacher']))
+            ->get();
+
+        if (! $lessonWasCompleted) {
+            Notification::send($professors, new StudentProgressCompleted($user, $course->name, 'leçon', $lesson->title));
+        }
+
+        if (! $moduleWasCompleted && $moduleIsCompleted) {
+            Notification::send($professors, new StudentProgressCompleted($user, $course->name, 'module', $module->title));
+        }
+
         return response()->json([
             'message' => 'La progression de la leçon a été enregistrée avec succès.',
         ]);
@@ -135,7 +182,7 @@ class CourseController extends Controller
 
                 if ($files->isEmpty() && filled($lesson->file_path)) {
                     $files = collect([[
-                        'id' => 'legacy-' . $lesson->id,
+                        'id' => 'legacy-'.$lesson->id,
                         'file_path' => $lesson->file_path,
                         'original_name' => basename($lesson->file_path),
                         'mime_type' => null,
@@ -150,6 +197,10 @@ class CourseController extends Controller
                     'description' => $lesson->description,
                     'duration' => $lesson->duration,
                     'position' => $lesson->position,
+                    'available_from' => $lesson->available_from?->toDateTimeString(),
+                    'due_at' => $lesson->due_at?->toDateTimeString(),
+                    'is_available' => (! $lesson->available_from || ! now()->isBefore($lesson->available_from))
+                        && (! $lesson->due_at || ! now()->isAfter($lesson->due_at)),
                     'is_completed' => (bool) ($progress?->is_completed),
                     'completed_at' => optional($progress?->completed_at)?->toDateTimeString(),
                     'lesson_type' => $lesson->lessonType ? [

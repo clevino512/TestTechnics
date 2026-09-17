@@ -15,6 +15,8 @@ class Lesson extends Model
         'duration',
         'position',
         'is_published',
+        'available_from',
+        'due_at',
         'lesson_type_id',
         'module_id',
     ];
@@ -23,6 +25,8 @@ class Lesson extends Model
         'duration' => 'decimal:2',
         'position' => 'integer',
         'is_published' => 'boolean',
+        'available_from' => 'datetime',
+        'due_at' => 'datetime',
     ];
 
     public function module(): BelongsTo

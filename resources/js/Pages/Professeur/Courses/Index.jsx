@@ -36,6 +36,8 @@ const emptyLessonForm = {
     duration: '',
     position: '',
     is_published: false,
+    available_from: '',
+    due_at: '',
     lesson_type_id: '',
 };
 
@@ -437,6 +439,8 @@ export default function Dashboard({ courses, lessonTypes, studentCount }) {
             duration: lesson.duration ?? '',
             position: String(lesson.position ?? ''),
             is_published: Boolean(lesson.is_published),
+            available_from: lesson.available_from ?? '',
+            due_at: lesson.due_at ?? '',
             lesson_type_id: lesson.lesson_type_id ? String(lesson.lesson_type_id) : '',
         });
         setLessonErrors({});
@@ -521,6 +525,8 @@ export default function Dashboard({ courses, lessonTypes, studentCount }) {
         payload.append('duration', lessonForm.duration === '' ? '' : lessonForm.duration);
         payload.append('position', lessonForm.position);
         payload.append('is_published', lessonForm.is_published ? '1' : '0');
+        payload.append('available_from', lessonForm.available_from);
+        payload.append('due_at', lessonForm.due_at);
         payload.append('lesson_type_id', lessonForm.lesson_type_id);
         lessonForm.lesson_files.forEach((file) => payload.append('lesson_files[]', file));
         lessonForm.deleted_file_ids.forEach((id) => payload.append('deleted_file_ids[]', id));
@@ -770,6 +776,10 @@ export default function Dashboard({ courses, lessonTypes, studentCount }) {
                                     <FormInput label="Position" name="lesson_position" type="number" value={lessonForm.position} onChange={(event) => setLessonForm((current) => ({ ...current, position: event.target.value }))} error={lessonErrors.position?.[0]} required />
                                 </div>
                                 <FormInput label={'Dur\u00e9e (minutes)'} name="lesson_duration" type="number" value={lessonForm.duration} onChange={(event) => setLessonForm((current) => ({ ...current, duration: event.target.value }))} error={lessonErrors.duration?.[0]} />
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <FormInput label="Disponible à partir du" name="available_from" type="datetime-local" value={lessonForm.available_from} onChange={(event) => setLessonForm((current) => ({ ...current, available_from: event.target.value }))} error={lessonErrors.available_from?.[0]} />
+                                    <FormInput label="Date limite" name="due_at" type="datetime-local" value={lessonForm.due_at} onChange={(event) => setLessonForm((current) => ({ ...current, due_at: event.target.value }))} error={lessonErrors.due_at?.[0]} />
+                                </div>
                                 <FormTextarea label="Description" name="lesson_description" value={lessonForm.description} onChange={(event) => setLessonForm((current) => ({ ...current, description: event.target.value }))} error={lessonErrors.description?.[0]} rows={5} />
                                 <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                                     <input type="checkbox" checked={lessonForm.is_published} onChange={(event) => setLessonForm((current) => ({ ...current, is_published: event.target.checked }))} className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />

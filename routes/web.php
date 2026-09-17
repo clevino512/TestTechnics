@@ -9,6 +9,7 @@ use App\Http\Controllers\Etudiant\AssessmentController as EtudiantAssessmentCont
 use App\Http\Controllers\Etudiant\CourseController as EtudiantCourseController;
 use App\Http\Controllers\Etudiant\DashboardController as EtudiantDashboardController;
 use App\Http\Controllers\LessonMediaController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Professeur\CourseController as ProfesseurCourseController;
 use App\Http\Controllers\Professeur\DashboardController as ProfesseurDashboardController;
 use App\Http\Controllers\Professeur\LessonController as ProfesseurLessonController;
@@ -23,6 +24,7 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'verified', 'password.changed'])->name('dashboard');
 
 Route::middleware(['auth', 'verified', 'password.changed'])->group(function () {
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
     Route::get('/lesson-media', [LessonMediaController::class, 'show'])->name('lesson.media');
 
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])

@@ -43,7 +43,7 @@ class CourseManagementController extends Controller
 
                                 if ($files->isEmpty() && filled($lesson->file_path)) {
                                     $files = collect([[
-                                        'id' => 'legacy-' . $lesson->id,
+                                        'id' => 'legacy-'.$lesson->id,
                                         'file_path' => $lesson->file_path,
                                         'original_name' => basename($lesson->file_path),
                                         'mime_type' => null,
@@ -60,6 +60,8 @@ class CourseManagementController extends Controller
                                     'duration' => $lesson->duration,
                                     'position' => $lesson->position,
                                     'is_published' => $lesson->is_published,
+                                    'available_from' => $lesson->available_from?->format('Y-m-d\TH:i'),
+                                    'due_at' => $lesson->due_at?->format('Y-m-d\TH:i'),
                                     'created_at' => $lesson->created_at,
                                     'updated_at' => $lesson->updated_at,
                                     'lesson_type_id' => $lesson->lesson_type_id,
